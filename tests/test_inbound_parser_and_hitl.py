@@ -92,7 +92,7 @@ def test_ambiguous_clinical_spanish_escalates_to_hitl_without_blind_mutation(
     ).json()
     assert appt["status"] == "BOOKED"
 
-    # Escalation appears in PENDING queue
+    # Escalation appears in PENDING queue with full contact & appointment context
     escalations = client.get(
         "/v1/escalations?status=PENDING", headers={"X-API-Key": tenant_a.api_key}
     ).json()
@@ -101,6 +101,15 @@ def test_ambiguous_clinical_spanish_escalates_to_hitl_without_blind_mutation(
     assert esc["raw_patient_message"] == reply_text
     assert esc["parsed_intent"] == "clinical_alert"
     assert "jueves" in esc["suggested_action"].lower()
+    assert esc["patient_name"] == "Ana Torres"
+    assert esc["phone_e164"] == "+56930304040"
+    assert esc["patient_phone"] == "+56930304040"
+    assert esc["inbound_phone"] == "+56930304040"
+    assert esc["scheduled_at"] is not None
+    assert esc["professional_name"] == "Klgo. Matías Rojas"
+    assert esc["modality"] == "home_visit"
+    assert esc["location_label"] == "Av. Providencia 1200"
+    assert esc["appointment_status"] == "BOOKED"
 
     # Human staff approves and resolves escalation
     resolved = client.post(
@@ -142,3 +151,41 @@ def test_affirmative_word_with_clinical_caveat_does_not_blindly_confirm(
         f"/v1/appointments/{appt_id}", headers={"X-API-Key": tenant_a.api_key}
     ).json()
     assert appt["status"] == "BOOKED"
+
+
+def test_unmatched_escalation_preserves_inbound_phone_and_supports_one_click_resolve(
+    client: TestClient, tenant_a: TenantFixture
+) -> None:
+    # Unregistered phone sends an ambiguous Spanish message
+    res = client.post(
+        "/v1/demo/simulate-inbound",
+        headers={"X-API-Key": tenant_a.api_key},
+        json={"from_phone": "9 9988 7766", "text": "¿A qué hora atiende el kinesiólogo mañana?"},
+    )
+    assert res.status_code == 200
+    esc_id = res.json()["outcomes"][0]["escalation_id"]
+    assert esc_id is not None
+
+    escalations = client.get(
+        "/v1/escalations?status=PENDING", headers={"X-API-Key": tenant_a.api_key}
+    ).json()
+    assert len(escalations) == 1
+    esc = escalations[0]
+    assert esc["id"] == esc_id
+    assert esc["patient_name"] is None
+    assert esc["appointment_id"] is None
+    assert esc["inbound_phone"] == "+56999887766"
+    assert esc["phone_e164"] == "+56999887766"
+    assert esc["scheduled_at"] is None
+
+    # 1-click "Solo cerrar alerta" with omitted/null resolution_note works seamlessly
+    resolved = client.post(
+        f"/v1/escalations/{esc_id}/resolve",
+        headers={"X-API-Key": tenant_a.api_key},
+        json={"resolution_note": None, "new_appointment_status": None},
+    )
+    assert resolved.status_code == 200
+    body = resolved.json()
+    assert body["status"] == "RESOLVED"
+    assert body["resolution_note"]
+    assert body["inbound_phone"] == "+56999887766"

@@ -27,6 +27,15 @@ def test_admin_control_panel_renders_accessible_ui(client: TestClient) -> None:
     assert 'role="region"' in html
     assert "Simulador WhatsApp" in html
     assert "Descargar Reporte Diario (.xlsx)" in html
+    assert 'id="sim-patient-select"' in html
+    assert 'data-sim-chip="Sí, confirmo"' in html
+    assert 'data-sim-chip="BAJA"' in html
+    assert "Reagendar" in html
+    assert "Confirmar cita" in html
+    assert "Cancelar cita" in html
+    assert "Solo cerrar alerta" in html
+    assert "https://wa.me/" in html
+    assert 'id="toast-region"' in html
 
 
 def test_clinician_mobile_view_requires_valid_token_and_renders_maps_links(

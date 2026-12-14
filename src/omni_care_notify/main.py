@@ -22,7 +22,13 @@ from omni_care_notify.api.routes import (
 )
 from omni_care_notify.config import Settings, get_settings
 from omni_care_notify.core.rate_limit import SlidingWindowRateLimiter
-from omni_care_notify.db.base import Base, configure_database, get_engine, get_session_factory
+from omni_care_notify.db.base import (
+    Base,
+    configure_database,
+    ensure_sqlite_dev_columns,
+    get_engine,
+    get_session_factory,
+)
 from omni_care_notify.scheduler.jobs import create_async_scheduler
 from omni_care_notify.web import router as web_router
 
@@ -51,7 +57,9 @@ def create_app(
         )
         configure_database(active_settings.database_url)
         if init_db:
-            Base.metadata.create_all(bind=get_engine())
+            engine = get_engine()
+            Base.metadata.create_all(bind=engine)
+            ensure_sqlite_dev_columns(engine)
 
         scheduler = None
         if should_start_scheduler:

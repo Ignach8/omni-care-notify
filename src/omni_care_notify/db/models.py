@@ -216,6 +216,13 @@ class HumanEscalation(Base):
     appointment_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("appointments.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    contact_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("patients_contacts.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    inbound_phone: Mapped[str | None] = mapped_column(String(24), nullable=True)
     raw_patient_message: Mapped[str] = mapped_column(Text, nullable=False)
     parsed_intent: Mapped[str] = mapped_column(String(40), nullable=False)
     suggested_action: Mapped[str] = mapped_column(Text, nullable=False)
@@ -228,3 +235,4 @@ class HumanEscalation(Base):
 
     tenant: Mapped[Tenant] = relationship(back_populates="escalations")
     appointment: Mapped[Appointment | None] = relationship(back_populates="escalations")
+    contact: Mapped[PatientContact | None] = relationship()

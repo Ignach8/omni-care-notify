@@ -31,17 +31,25 @@ from omni_care_notify.services.messaging import MessagingService
 router = APIRouter(prefix="/v1/escalations", tags=["escalations"])
 
 
+_STATUS_DEFAULT_NOTES: dict[str, str] = {
+    "RESCHEDULE_REQUESTED": "Resuelto por operador: marcado para reagendar.",
+    "CONFIRMED": "Resuelto por operador: cita confirmada.",
+    "CANCELLED": "Resuelto por operador: cita cancelada.",
+}
+
+
 def _to_out(esc: HumanEscalation) -> HumanEscalationOut:
-    patient_name: str | None = None
-    patient_phone: str | None = None
-    if esc.appointment is not None and esc.appointment.contact is not None:
-        patient_name = esc.appointment.contact.full_name
-        patient_phone = esc.appointment.contact.phone_e164
+    appt = esc.appointment
+    contact = esc.contact or (appt.contact if appt is not None else None)
+
+    patient_name = contact.full_name if contact is not None else None
+    phone_e164 = contact.phone_e164 if contact is not None else esc.inbound_phone
 
     return HumanEscalationOut(
         id=esc.id,
         tenant_id=esc.tenant_id,
         appointment_id=esc.appointment_id,
+        contact_id=contact.id if contact is not None else esc.contact_id,
         raw_patient_message=esc.raw_patient_message,
         parsed_intent=esc.parsed_intent,
         suggested_action=esc.suggested_action,
@@ -50,7 +58,14 @@ def _to_out(esc: HumanEscalation) -> HumanEscalationOut:
         created_at=esc.created_at,
         resolved_at=esc.resolved_at,
         patient_name=patient_name,
-        patient_phone=patient_phone,
+        phone_e164=phone_e164,
+        patient_phone=phone_e164,
+        inbound_phone=esc.inbound_phone or phone_e164,
+        scheduled_at=appt.scheduled_at if appt is not None else None,
+        professional_name=appt.professional_name if appt is not None else None,
+        modality=appt.modality if appt is not None else None,
+        location_label=appt.location_label if appt is not None else None,
+        appointment_status=appt.status if appt is not None else None,
     )
 
 
@@ -67,7 +82,10 @@ def list_escalations(
     """List HITL escalations strictly scoped to the authenticated tenant."""
     stmt = (
         select(HumanEscalation)
-        .options(joinedload(HumanEscalation.appointment).joinedload(Appointment.contact))
+        .options(
+            joinedload(HumanEscalation.contact),
+            joinedload(HumanEscalation.appointment).joinedload(Appointment.contact),
+        )
         .where(HumanEscalation.tenant_id == tenant.id)
         .order_by(HumanEscalation.created_at.desc())
     )
@@ -92,7 +110,10 @@ async def resolve_escalation(
     """Resolve a pending HITL escalation and optionally apply staff-approved updates."""
     esc = db.scalar(
         select(HumanEscalation)
-        .options(joinedload(HumanEscalation.appointment).joinedload(Appointment.contact))
+        .options(
+            joinedload(HumanEscalation.contact),
+            joinedload(HumanEscalation.appointment).joinedload(Appointment.contact),
+        )
         .where(
             HumanEscalation.tenant_id == tenant.id,
             HumanEscalation.id == escalation_id,
@@ -104,17 +125,14 @@ async def resolve_escalation(
             detail="Escalation not found.",
         )
 
-    if (
-        payload.reply_message
-        and esc.appointment is not None
-        and esc.appointment.contact is not None
-    ):
+    contact = esc.contact or (esc.appointment.contact if esc.appointment is not None else None)
+    if payload.reply_message and contact is not None:
         try:
             await messaging_service.send_service_window_text(
                 db,
                 tenant=tenant,
-                contact=esc.appointment.contact,
-                appointment_id=esc.appointment.id,
+                contact=contact,
+                appointment_id=esc.appointment_id,
                 idempotency_key=f"escalation_reply:{tenant.id}:{esc.id}",
                 body=payload.reply_message,
             )
@@ -127,8 +145,19 @@ async def resolve_escalation(
     if payload.new_appointment_status is not None and esc.appointment is not None:
         esc.appointment.status = payload.new_appointment_status.value
 
+    cleaned_note = (payload.resolution_note or "").strip()
+    if not cleaned_note:
+        status_key = (
+            payload.new_appointment_status.value
+            if payload.new_appointment_status is not None
+            else ""
+        )
+        cleaned_note = _STATUS_DEFAULT_NOTES.get(
+            status_key, "Alerta cerrada por operador sin cambio de estado."
+        )
+
     esc.status = EscalationStatus.RESOLVED.value
-    esc.resolution_note = payload.resolution_note
+    esc.resolution_note = cleaned_note
     esc.resolved_at = datetime.now(UTC)
     db.commit()
     db.refresh(esc)

@@ -6,7 +6,7 @@ from collections.abc import Generator
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Engine, create_engine, event
+from sqlalchemy import DateTime, Engine, create_engine, event, inspect, text
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -109,6 +109,34 @@ def configure_database(database_url: str) -> tuple[Engine, sessionmaker[Session]
         expire_on_commit=False,
     )
     return _engine, _session_factory
+
+
+def ensure_sqlite_dev_columns(engine: Engine) -> None:
+    """Apply additive nullable columns to pre-existing local SQLite dev DBs."""
+    if engine.dialect.name != "sqlite":
+        return
+    inspector = inspect(engine)
+    if not inspector.has_table("human_escalations"):
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("human_escalations")}
+    with engine.begin() as conn:
+        if "contact_id" not in existing_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE human_escalations "
+                    "ADD COLUMN contact_id VARCHAR(36) REFERENCES patients_contacts(id)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_human_escalations_contact_id "
+                    "ON human_escalations (contact_id)"
+                )
+            )
+        if "inbound_phone" not in existing_cols:
+            conn.execute(
+                text("ALTER TABLE human_escalations ADD COLUMN inbound_phone VARCHAR(24)")
+            )
 
 
 def get_db() -> Generator[Session, None, None]:

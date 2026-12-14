@@ -96,7 +96,7 @@
         Agenda y Excel
       </button>
       <button type="button" role="tab" id="tab-escalations" aria-selected="false" tabindex="-1">
-        Escalaciones HITL
+        Escalaciones HITL <span id="tab-escalations-count" class="ml-1 hidden rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-xs font-bold">0</span>
       </button>
       <button type="button" role="tab" id="tab-simulator" aria-selected="false" tabindex="-1">
         Simulador WhatsApp ($0)
@@ -172,7 +172,7 @@
     <div id="panel-escalations" role="tabpanel" aria-labelledby="tab-escalations" hidden="until-found">
       <div class="pt-5 space-y-4">
         <p class="text-sm text-slate-600">
-          Los mensajes ambiguos o con alertas clínicas detectados por el motor selectivo IA nunca modifican agendas automáticamente: requieren aprobación humana aquí.
+          Los mensajes ambiguos o con alertas clínicas detectados por el motor selectivo IA nunca modifican agendas automáticamente: usa los botones de acción directa tras coordinar con el paciente.
         </p>
         <div id="escalations-list" class="space-y-4">
           <div class="rounded-xl bg-white p-6 text-center text-slate-500 border border-slate-200">
@@ -185,17 +185,38 @@
     <!-- Panel 3: Zero-cost WhatsApp Inbound Simulator -->
     <div id="panel-simulator" role="tabpanel" aria-labelledby="tab-simulator" hidden="until-found">
       <div class="pt-5">
-        <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200 max-w-2xl space-y-4">
-          <h2 id="sim-heading" class="text-lg font-bold text-slate-900">
-            Simular Respuesta Entrante de Paciente por WhatsApp
-          </h2>
-          <p class="text-sm text-slate-600">
-            Envía una respuesta sintética a través del pipeline real de webhooks (Tier 1 determinístico $0 + Tier 2 HITL IA) sin gastar saldo de Meta Cloud API.
-          </p>
+        <div class="rounded-xl bg-white p-5 sm:p-6 shadow-sm border border-slate-200 max-w-3xl space-y-5">
+          <div>
+            <h2 id="sim-heading" class="text-lg font-bold text-slate-900">
+              Simular Respuesta Entrante de Paciente por WhatsApp
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Prueba el pipeline real de webhooks (Tier 1 determinístico $0 + Tier 2 HITL IA) sin gastar saldo de Meta Cloud API.
+            </p>
+          </div>
+
           <form id="simulate-form" class="space-y-4" aria-labelledby="sim-heading">
+            <!-- Patient / Appointment Quick Picker -->
+            <div class="flex flex-col gap-1">
+              <label for="sim-patient-select" class="text-sm font-semibold text-slate-800">
+                1. Seleccionar paciente de la agenda cargada
+              </label>
+              <select
+                id="sim-patient-select"
+                name="patient_picker"
+                aria-describedby="sim-patient-help"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900"
+              >
+                <option value="">— Selecciona un paciente cargado (o escribe teléfono manual abajo) —</option>
+              </select>
+              <span id="sim-patient-help" class="text-xs text-slate-500">
+                Autocompleta el teléfono E.164 exacto del paciente para vincular correctamente su cita en Escalaciones HITL.
+              </span>
+            </div>
+
             <div class="flex flex-col gap-1">
               <label for="sim-phone" class="text-sm font-medium text-slate-700">
-                Teléfono del paciente (ej. 9 1234 5678 o +56912345678) <span aria-hidden="true" class="text-red-600">*</span>
+                Teléfono remitente (formato chileno o E.164) <span aria-hidden="true" class="text-red-600">*</span>
               </label>
               <input
                 id="sim-phone"
@@ -203,14 +224,14 @@
                 type="tel"
                 autocomplete="tel"
                 required
-                placeholder="+56912345678"
-                class="rounded-lg border border-slate-300 px-3 py-2"
+                placeholder="+56981234567"
+                class="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
               >
             </div>
 
             <fieldset class="space-y-2 border border-slate-200 rounded-lg p-3">
-              <legend class="text-sm font-semibold text-slate-800 px-1">Tipo de respuesta simulada</legend>
-              <div class="flex flex-wrap gap-3">
+              <legend class="text-sm font-semibold text-slate-800 px-1">2. Tipo de interacción</legend>
+              <div class="flex flex-wrap gap-4">
                 <label class="inline-flex items-center gap-2 cursor-pointer">
                   <input type="radio" name="sim_mode" value="text" checked class="accent-teal-700">
                   <span>Texto libre del paciente</span>
@@ -226,39 +247,76 @@
               </div>
             </fieldset>
 
+            <!-- Quick-fill Example Chips -->
+            <div class="space-y-2">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Ejemplos rápidos (1 clic para rellenar)
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-sim-chip="Sí, confirmo"
+                  class="sim-chip rounded-full border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 text-xs sm:text-sm font-medium px-3.5 py-1.5 transition"
+                >
+                  ✓ "Sí, confirmo" (Tier 1 $0)
+                </button>
+                <button
+                  type="button"
+                  data-sim-chip="Mi mamá amaneció con fiebre, ¿podemos cambiarla al jueves en la tarde?"
+                  class="sim-chip rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs sm:text-sm font-medium px-3.5 py-1.5 transition"
+                >
+                  ⚠ "Mi mamá amaneció con fiebre, ¿podemos cambiarla?" (Tier 2 HITL)
+                </button>
+                <button
+                  type="button"
+                  data-sim-chip="BAJA"
+                  class="sim-chip rounded-full border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-950 text-xs sm:text-sm font-medium px-3.5 py-1.5 transition"
+                >
+                  ✕ "BAJA" (Opt-out inmediato)
+                </button>
+              </div>
+            </div>
+
             <div class="flex flex-col gap-1">
               <label for="sim-text" class="text-sm font-medium text-slate-700">Mensaje de texto libre</label>
               <textarea
                 id="sim-text"
                 name="text"
                 rows="3"
-                placeholder="Ej: mi mamá amaneció con fiebre, ¿podemos cambiarla al jueves en la tarde?"
+                placeholder="Escribe un mensaje o usa uno de los ejemplos rápidos de arriba..."
                 class="rounded-lg border border-slate-300 px-3 py-2"
               ></textarea>
             </div>
 
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                id="preset-clinical-btn"
-                class="rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-medium px-3 py-2"
-              >
-                Usar ejemplo clínico/reagendamiento
-              </button>
+            <div class="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                class="rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold px-4 py-2"
+                id="sim-submit-btn"
+                class="rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 transition"
               >
                 Enviar respuesta simulada
               </button>
             </div>
           </form>
-          <pre id="sim-output" class="hidden rounded-lg bg-slate-900 text-emerald-300 p-4 text-xs overflow-x-auto"></pre>
+
+          <!-- Immediate Human-Readable Result Banner -->
+          <div id="sim-result-banner" role="status" aria-live="polite" class="hidden rounded-xl border p-4 space-y-2"></div>
+
+          <!-- Collapsible Raw Technical JSON -->
+          <details id="sim-json-details" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <summary class="text-xs font-semibold text-slate-600 cursor-pointer">
+              Ver payload técnico de respuesta (JSON)
+            </summary>
+            <pre id="sim-output" class="mt-2 rounded-lg bg-slate-900 text-emerald-300 p-3 text-xs overflow-x-auto"></pre>
+          </details>
         </div>
       </div>
     </div>
   </section>
 </main>
+
+<!-- Persistent Accessible Toast Notification Region -->
+<div id="toast-region" role="region" aria-label="Notificaciones del sistema" aria-live="polite" class="toast-region"></div>
 
 <script>
 (() => {
@@ -270,12 +328,22 @@
   const globalStatus = document.getElementById("global-status");
   const tbody = document.getElementById("appointments-tbody");
   const escalationsList = document.getElementById("escalations-list");
+  const escalationsTabCount = document.getElementById("tab-escalations-count");
   const uploadForm = document.getElementById("excel-upload-form");
   const importSummaryBox = document.getElementById("import-summary-box");
   const exportBtn = document.getElementById("export-excel-btn");
   const simulateForm = document.getElementById("simulate-form");
+  const simPatientSelect = document.getElementById("sim-patient-select");
+  const simPhoneInput = document.getElementById("sim-phone");
+  const simTextInput = document.getElementById("sim-text");
+  const simSubmitBtn = document.getElementById("sim-submit-btn");
+  const simResultBanner = document.getElementById("sim-result-banner");
+  const simJsonDetails = document.getElementById("sim-json-details");
   const simOutput = document.getElementById("sim-output");
-  const presetClinicalBtn = document.getElementById("preset-clinical-btn");
+  const toastRegion = document.getElementById("toast-region");
+
+  let simInFlight = false;
+  let loadedAppointments = [];
 
   const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
   const panels = [
@@ -334,6 +402,81 @@
       : "mt-3 text-sm font-medium text-teal-800";
   }
 
+  function createEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function formatPhoneDisplay(phone) {
+    if (!phone) return "";
+    const cleaned = String(phone).trim();
+    const clMatch = /^\+56(9)(\d{4})(\d{4})$/.exec(cleaned);
+    if (clMatch) {
+      return `+56 ${clMatch[1]} ${clMatch[2]} ${clMatch[3]}`;
+    }
+    return cleaned;
+  }
+
+  function digitsOnly(phone) {
+    return String(phone || "").replace(/\D/g, "");
+  }
+
+  function formatDateTimeCL(isoString) {
+    if (!isoString) return "";
+    return new Date(isoString).toLocaleString("es-CL", {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+  }
+
+  function showToast(message, variant = "info") {
+    const palette = {
+      success: "bg-emerald-900 text-white border-emerald-700",
+      warning: "bg-amber-900 text-white border-amber-700",
+      error: "bg-rose-900 text-white border-rose-700",
+      info: "bg-slate-900 text-white border-slate-700",
+    };
+
+    const toast = createEl(
+      "div",
+      `toast-item rounded-xl border px-4 py-3 shadow-lg flex items-start justify-between gap-3 text-sm font-medium ${palette[variant] || palette.info}`
+    );
+    const body = createEl("span", "flex-1", message);
+    const closeBtn = createEl(
+      "button",
+      "rounded-md px-2 py-0.5 text-xs font-bold bg-white/15 hover:bg-white/25 text-white shrink-0",
+      "Cerrar"
+    );
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Cerrar notificación");
+
+    let dismissed = false;
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      toast.remove();
+    };
+    closeBtn.addEventListener("click", dismiss);
+
+    toast.append(body, closeBtn);
+    toastRegion.appendChild(toast);
+
+    if (typeof document.ariaNotify === "function") {
+      try {
+        document.ariaNotify(message);
+      } catch (_) {}
+    }
+
+    // Keep persistent if user focuses the close button; otherwise clear gently after 7s.
+    setTimeout(() => {
+      if (!toast.contains(document.activeElement)) {
+        dismiss();
+      }
+    }, 7000);
+  }
+
   async function apiFetch(path, options = {}) {
     const key = getApiKey();
     if (!key) {
@@ -365,14 +508,57 @@
     return map[status] || "bg-slate-100 text-slate-800 border-slate-300";
   }
 
-  function createEl(tag, className, text) {
-    const el = document.createElement(tag);
-    if (className) el.className = className;
-    if (text !== undefined) el.textContent = text;
-    return el;
+  function intentBadgeMeta(intent) {
+    const map = {
+      clinical_alert: {
+        label: "ALERTA CLÍNICA",
+        cls: "bg-rose-100 text-rose-950 border-rose-300",
+      },
+      reschedule: {
+        label: "REAGENDAR",
+        cls: "bg-amber-100 text-amber-950 border-amber-300",
+      },
+      cancel: {
+        label: "CANCELACIÓN",
+        cls: "bg-orange-100 text-orange-950 border-orange-300",
+      },
+      unknown: {
+        label: "REVISIÓN MANUAL",
+        cls: "bg-slate-100 text-slate-800 border-slate-300",
+      },
+    };
+    return map[intent] || { label: String(intent || "OTRO").toUpperCase(), cls: "bg-slate-100 text-slate-800 border-slate-300" };
+  }
+
+  function populateSimulatorPatientPicker(appointments) {
+    const previousValue = simPatientSelect.value;
+    simPatientSelect.replaceChildren();
+
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = appointments.length
+      ? "— Selecciona un paciente cargado (o escribe teléfono manual abajo) —"
+      : "— No hay citas cargadas todavía (importa Excel o crea citas) —";
+    simPatientSelect.appendChild(defaultOpt);
+
+    for (const appt of appointments) {
+      const opt = document.createElement("option");
+      const phone = appt.contact.phone_e164;
+      const modalityLabel = appt.modality === "home_visit" ? "Domicilio" : "Clínica";
+      opt.value = phone;
+      opt.textContent = `${appt.contact.full_name} — ${formatPhoneDisplay(phone)} · ${modalityLabel} · ${formatDateTimeCL(appt.scheduled_at)} (${appt.status})`;
+      simPatientSelect.appendChild(opt);
+    }
+
+    if (previousValue && appointments.some((a) => a.contact.phone_e164 === previousValue)) {
+      simPatientSelect.value = previousValue;
+    }
   }
 
   function renderAppointments(items) {
+    loadedAppointments = items;
+    populateSimulatorPatientPicker(items);
+
     tbody.replaceChildren();
     if (!items.length) {
       const tr = document.createElement("tr");
@@ -390,15 +576,11 @@
       th.scope = "row";
       tr.appendChild(th);
 
-      const tdPhone = createEl("td", "font-mono text-xs", appt.contact.phone_e164);
+      const tdPhone = createEl("td", "font-mono text-xs", formatPhoneDisplay(appt.contact.phone_e164));
       tdPhone.dataset.label = "Teléfono";
       tr.appendChild(tdPhone);
 
-      const dtStr = new Date(appt.scheduled_at).toLocaleString("es-CL", {
-        dateStyle: "short",
-        timeStyle: "short",
-      });
-      const tdDate = createEl("td", "", dtStr);
+      const tdDate = createEl("td", "", formatDateTimeCL(appt.scheduled_at));
       tdDate.dataset.label = "Fecha / Hora";
       tr.appendChild(tdDate);
 
@@ -456,75 +638,224 @@
     }
 
     for (const esc of items) {
-      const card = createEl("article", "rounded-xl bg-white p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3");
+      const isPending = esc.status === "PENDING";
+      const cardBorder = isPending && esc.parsed_intent === "clinical_alert"
+        ? "border-rose-300"
+        : isPending
+          ? "border-amber-300"
+          : "border-slate-200";
+      const card = createEl("article", `rounded-xl bg-white p-4 sm:p-5 shadow-sm border ${cardBorder} space-y-4`);
 
-      const top = createEl("div", "flex flex-wrap items-center justify-between gap-2");
-      const title = createEl(
-        "h3",
-        "font-bold text-slate-900",
-        `${esc.patient_name || "Paciente"} (${esc.patient_phone || "sin teléfono"})`
+      // Card Header: Patient Name, Phone, 1-Click WhatsApp/Call links, Status & Intent Badges
+      const headerRow = createEl("div", "flex flex-wrap items-start justify-between gap-3");
+      const identityBlock = createEl("div", "space-y-1.5");
+
+      const displayName = esc.patient_name || "Contacto no registrado";
+      const phone = esc.phone_e164 || esc.inbound_phone || null;
+
+      const titleLine = createEl("div", "flex flex-wrap items-center gap-2");
+      titleLine.appendChild(createEl("h3", "text-base sm:text-lg font-bold text-slate-900", displayName));
+      if (phone) {
+        titleLine.appendChild(
+          createEl("span", "rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800", formatPhoneDisplay(phone))
+        );
+      } else {
+        titleLine.appendChild(
+          createEl("span", "rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500", "Teléfono no disponible")
+        );
+      }
+      identityBlock.appendChild(titleLine);
+
+      // Appointment context metadata line
+      if (esc.scheduled_at || esc.professional_name || esc.location_label) {
+        const metaRow = createEl("div", "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-600");
+        if (esc.scheduled_at) {
+          metaRow.appendChild(createEl("span", "font-medium text-slate-800", `Cita: ${formatDateTimeCL(esc.scheduled_at)}`));
+        }
+        if (esc.professional_name) {
+          metaRow.appendChild(createEl("span", "", `Profesional: ${esc.professional_name}`));
+        }
+        if (esc.modality) {
+          const modLabel = esc.modality === "home_visit" ? "Domicilio" : "Clínica";
+          metaRow.appendChild(
+            createEl("span", "rounded-full bg-teal-50 border border-teal-200 text-teal-900 px-2 py-0.5 text-xs font-semibold", modLabel)
+          );
+        }
+        if (esc.location_label) {
+          metaRow.appendChild(createEl("span", "text-slate-500", esc.location_label));
+        }
+        if (esc.appointment_status) {
+          metaRow.appendChild(
+            createEl(
+              "span",
+              `rounded-full border px-2 py-0.5 text-xs font-semibold ${statusBadgeClass(esc.appointment_status)}`,
+              `Estado cita: ${esc.appointment_status}`
+            )
+          );
+        }
+        identityBlock.appendChild(metaRow);
+      } else {
+        identityBlock.appendChild(
+          createEl("p", "text-xs text-slate-500", "Sin cita activa vinculada a este remitente.")
+        );
+      }
+
+      // Badges + Direct 1-click contact links
+      const rightCol = createEl("div", "flex flex-wrap items-center gap-2");
+      const intentMeta = intentBadgeMeta(esc.parsed_intent);
+      rightCol.appendChild(
+        createEl("span", `rounded-full border px-2.5 py-1 text-xs font-bold ${intentMeta.cls}`, intentMeta.label)
       );
-      const badge = createEl(
-        "span",
-        `rounded-full px-3 py-1 text-xs font-bold ${esc.status === "PENDING" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`,
-        `${esc.status} · ${esc.parsed_intent}`
+      rightCol.appendChild(
+        createEl(
+          "span",
+          `rounded-full px-2.5 py-1 text-xs font-bold ${isPending ? "bg-amber-100 text-amber-950" : "bg-emerald-100 text-emerald-950"}`,
+          esc.status
+        )
       );
-      top.append(title, badge);
-      card.appendChild(top);
 
-      card.appendChild(createEl("p", "rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm text-slate-800", `"${esc.raw_patient_message}"`));
-      card.appendChild(createEl("p", "text-sm text-teal-900 font-medium", `Acción sugerida IA: ${esc.suggested_action}`));
-
-      if (esc.status === "PENDING") {
-        const form = createEl("form", "grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100");
-        const noteInput = createEl("input", "rounded-lg border border-slate-300 px-3 py-2 text-sm");
-        noteInput.name = "resolution_note";
-        noteInput.required = true;
-        noteInput.placeholder = "Nota de resolución del equipo...";
-        noteInput.setAttribute("aria-label", "Nota de resolución");
-
-        const statusSelect = createEl("select", "rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white");
-        statusSelect.name = "new_appointment_status";
-        statusSelect.setAttribute("aria-label", "Nuevo estado de cita");
-        for (const [val, label] of [
-          ["", "Mantener estado actual"],
-          ["RESCHEDULE_REQUESTED", "Marcar Reagendamiento"],
-          ["CONFIRMED", "Marcar Confirmada"],
-          ["CANCELLED", "Marcar Cancelada"],
-        ]) {
-          const opt = document.createElement("option");
-          opt.value = val;
-          opt.textContent = label;
-          statusSelect.appendChild(opt);
+      if (phone) {
+        const waDigits = digitsOnly(phone);
+        if (waDigits) {
+          const waLink = createEl(
+            "a",
+            "inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 transition",
+            "WhatsApp"
+          );
+          waLink.href = `https://wa.me/${waDigits}`;
+          waLink.target = "_blank";
+          waLink.rel = "noopener noreferrer";
+          waLink.setAttribute("aria-label", `Abrir WhatsApp con ${displayName}`);
+          rightCol.appendChild(waLink);
         }
 
-        const btn = createEl("button", "rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold px-4 py-2 text-sm", "Aprobar y Resolver");
-        btn.type = "submit";
+        const safeTel = String(phone).replace(/[^\d+]/g, "");
+        if (safeTel) {
+          const telLink = createEl(
+            "a",
+            "inline-flex items-center justify-center rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-3 py-2 transition",
+            "Llamar"
+          );
+          telLink.href = `tel:${safeTel}`;
+          telLink.setAttribute("aria-label", `Llamar a ${displayName}`);
+          rightCol.appendChild(telLink);
+        }
+      }
 
-        form.append(noteInput, statusSelect, btn);
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          btn.disabled = true;
-          try {
-            const payload = {
-              resolution_note: noteInput.value.trim(),
-              new_appointment_status: statusSelect.value || null,
-            };
-            await apiFetch(`/v1/escalations/${encodeURIComponent(esc.id)}/resolve`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
-            });
-            setStatus("Escalación resuelta correctamente.");
-            await loadDashboard();
-          } catch (err) {
-            setStatus(err.message, true);
-            btn.disabled = false;
+      headerRow.append(identityBlock, rightCol);
+      card.appendChild(headerRow);
+
+      // Patient message & AI suggested action
+      const msgBox = createEl("div", "rounded-lg bg-slate-50 border border-slate-200 p-3.5 space-y-1");
+      msgBox.appendChild(createEl("p", "text-xs font-semibold uppercase tracking-wide text-slate-500", "Mensaje del paciente"));
+      msgBox.appendChild(createEl("p", "text-sm text-slate-900 font-medium", `"${esc.raw_patient_message}"`));
+      card.appendChild(msgBox);
+
+      const aiBox = createEl("div", "rounded-lg bg-teal-50/70 border border-teal-200 px-3.5 py-2.5 text-sm text-teal-950");
+      aiBox.appendChild(createEl("span", "font-bold", "Acción sugerida IA: "));
+      aiBox.appendChild(createEl("span", "", esc.suggested_action));
+      card.appendChild(aiBox);
+
+      // 1-Click Direct Resolution Bar (No clunky dropdown!)
+      if (isPending) {
+        const resolveWrap = createEl("div", "pt-3 border-t border-slate-100 space-y-3");
+
+        const noteGroup = createEl("div", "flex flex-col gap-1");
+        const noteId = `note-${esc.id}`;
+        const noteLabel = createEl("label", "text-xs font-semibold text-slate-600", "Nota de resolución (opcional)");
+        noteLabel.htmlFor = noteId;
+        const noteInput = createEl("input", "rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900");
+        noteInput.id = noteId;
+        noteInput.name = "resolution_note";
+        noteInput.type = "text";
+        noteInput.placeholder = "Ej. Coordinado telefónicamente para el jueves 16:00...";
+        noteGroup.append(noteLabel, noteInput);
+        resolveWrap.appendChild(noteGroup);
+
+        const actionsRow = createEl("div", "flex flex-wrap gap-2");
+        const hasAppt = Boolean(esc.appointment_id);
+        const actionDefs = [
+          {
+            label: "Reagendar",
+            statusValue: "RESCHEDULE_REQUESTED",
+            requiresAppt: true,
+            cls: "bg-amber-500 hover:bg-amber-600 text-slate-950",
+            toastMsg: "Escalación resuelta → Cita marcada para reagendar.",
+          },
+          {
+            label: "Confirmar cita",
+            statusValue: "CONFIRMED",
+            requiresAppt: true,
+            cls: "bg-emerald-600 hover:bg-emerald-700 text-white",
+            toastMsg: "Escalación resuelta → Cita confirmada.",
+          },
+          {
+            label: "Cancelar cita",
+            statusValue: "CANCELLED",
+            requiresAppt: true,
+            cls: "bg-rose-600 hover:bg-rose-700 text-white",
+            toastMsg: "Escalación resuelta → Cita cancelada.",
+          },
+          {
+            label: "Solo cerrar alerta",
+            statusValue: null,
+            requiresAppt: false,
+            cls: "bg-slate-200 hover:bg-slate-300 text-slate-900",
+            toastMsg: "Alerta HITL cerrada manteniendo el estado actual.",
+          },
+        ];
+
+        const buttons = [];
+        for (const action of actionDefs) {
+          const btn = createEl(
+            "button",
+            `rounded-lg font-semibold px-3.5 py-2 text-xs sm:text-sm transition disabled:opacity-50 disabled:cursor-not-allowed ${action.cls}`,
+            action.label
+          );
+          btn.type = "button";
+          if (action.requiresAppt && !hasAppt) {
+            btn.disabled = true;
+            btn.title = "Sin cita vinculada";
           }
-        });
-        card.appendChild(form);
+          buttons.push({ btn, action });
+          actionsRow.appendChild(btn);
+        }
+
+        for (const { btn, action } of buttons) {
+          btn.addEventListener("click", async () => {
+            buttons.forEach((entry) => { entry.btn.disabled = true; });
+            const originalLabel = btn.textContent;
+            btn.textContent = "Guardando...";
+            try {
+              const payload = {
+                resolution_note: noteInput.value.trim() || null,
+                new_appointment_status: action.statusValue,
+              };
+              await apiFetch(`/v1/escalations/${encodeURIComponent(esc.id)}/resolve`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+              });
+              setStatus(action.toastMsg);
+              showToast(action.toastMsg, "success");
+              await loadDashboard();
+            } catch (err) {
+              setStatus(err.message, true);
+              showToast(err.message, "error");
+              btn.textContent = originalLabel;
+              buttons.forEach((entry) => {
+                entry.btn.disabled = entry.action.requiresAppt && !hasAppt;
+              });
+            }
+          });
+        }
+
+        resolveWrap.appendChild(actionsRow);
+        card.appendChild(resolveWrap);
       } else if (esc.resolution_note) {
-        card.appendChild(createEl("p", "text-xs text-slate-500", `Resolución: ${esc.resolution_note}`));
+        card.appendChild(
+          createEl("p", "text-xs text-slate-600 border-t border-slate-100 pt-2", `Resolución (${formatDateTimeCL(esc.resolved_at)}): ${esc.resolution_note}`)
+        );
       }
 
       escalationsList.appendChild(card);
@@ -545,6 +876,7 @@
       tenantBadge.textContent = `${tenant.name} (${tenant.timezone})`;
       tenantBadge.className = "rounded-full bg-emerald-100 text-emerald-950 px-3 py-1.5";
 
+      const pendingEscalations = escalations.filter((e) => e.status === "PENDING").length;
       document.getElementById("kpi-total").textContent = String(appointments.length);
       document.getElementById("kpi-confirmed").textContent = String(
         appointments.filter((a) => a.status === "CONFIRMED").length
@@ -552,9 +884,14 @@
       document.getElementById("kpi-enroute").textContent = String(
         appointments.filter((a) => a.status === "EN_ROUTE").length
       );
-      document.getElementById("kpi-escalations").textContent = String(
-        escalations.filter((e) => e.status === "PENDING").length
-      );
+      document.getElementById("kpi-escalations").textContent = String(pendingEscalations);
+
+      if (pendingEscalations > 0) {
+        escalationsTabCount.textContent = String(pendingEscalations);
+        escalationsTabCount.classList.remove("hidden");
+      } else {
+        escalationsTabCount.classList.add("hidden");
+      }
 
       renderAppointments(appointments);
       renderEscalations(escalations);
@@ -562,6 +899,65 @@
     } catch (err) {
       setStatus(err.message, true);
     }
+  }
+
+  function renderSimulationOutcomeBanner(data) {
+    simResultBanner.replaceChildren();
+    simResultBanner.classList.remove("hidden");
+
+    const outcome = (data.outcomes && data.outcomes[0]) || null;
+    if (!outcome) {
+      simResultBanner.className = "rounded-xl border border-slate-300 bg-slate-50 p-4 text-sm text-slate-800";
+      simResultBanner.textContent = "Simulación completada sin mensajes procesados.";
+      return;
+    }
+
+    const tierLabel = outcome.parser_tier === "deterministic"
+      ? "Tier 1 Determinístico ($0)"
+      : "Tier 2 IA";
+
+    let summaryText = "";
+    let bannerClass = "border-teal-300 bg-teal-50 text-teal-950";
+    let toastVariant = "success";
+
+    if (outcome.escalation_id) {
+      const intentTag = outcome.parsed_intent === "clinical_alert"
+        ? "Alerta Clínica"
+        : outcome.parsed_intent;
+      summaryText = `Procesado (${tierLabel} · ${intentTag}) → Enviado a Escalaciones HITL`;
+      bannerClass = "border-amber-300 bg-amber-50 text-amber-950";
+      toastVariant = "warning";
+    } else if (outcome.parsed_intent === "opt_out") {
+      summaryText = `Procesado (${tierLabel}) → Contacto marcado con baja automática (opted_out)`;
+      bannerClass = "border-rose-300 bg-rose-50 text-rose-950";
+      toastVariant = "warning";
+    } else if (outcome.appointment_status) {
+      summaryText = `Procesado (${tierLabel}) → Cita actualizada automáticamente a ${outcome.appointment_status}`;
+      bannerClass = "border-emerald-300 bg-emerald-50 text-emerald-950";
+      toastVariant = "success";
+    } else if (!outcome.contact_id) {
+      summaryText = `Procesado (${tierLabel}) · Teléfono no coincide con ningún paciente cargado en este tenant.`;
+      bannerClass = "border-amber-300 bg-amber-50 text-amber-950";
+      toastVariant = "warning";
+    } else {
+      summaryText = `Procesado (${tierLabel} · ${outcome.parsed_intent || "ok"}).`;
+    }
+
+    simResultBanner.className = `rounded-xl border p-4 space-y-2 ${bannerClass}`;
+    simResultBanner.appendChild(createEl("p", "text-sm font-bold", summaryText));
+
+    if (outcome.escalation_id) {
+      const jumpBtn = createEl(
+        "button",
+        "rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3.5 py-2 transition",
+        "Ver ahora en Escalaciones HITL →"
+      );
+      jumpBtn.type = "button";
+      jumpBtn.addEventListener("click", () => selectTab(1, true));
+      simResultBanner.appendChild(jumpBtn);
+    }
+
+    showToast(summaryText, toastVariant);
   }
 
   apiKeyForm.addEventListener("submit", async (event) => {
@@ -574,6 +970,21 @@
 
   refreshBtn.addEventListener("click", loadDashboard);
 
+  simPatientSelect.addEventListener("change", () => {
+    if (simPatientSelect.value) {
+      simPhoneInput.value = simPatientSelect.value;
+    }
+  });
+
+  document.querySelectorAll(".sim-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const textRadio = simulateForm.querySelector('input[name="sim_mode"][value="text"]');
+      if (textRadio) textRadio.checked = true;
+      simTextInput.value = chip.dataset.simChip || "";
+      simTextInput.focus();
+    });
+  });
+
   uploadForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const fileInput = document.getElementById("excel-file-input");
@@ -583,13 +994,16 @@
     try {
       const res = await apiFetch("/v1/import/excel", { method: "POST", body: formData });
       const summary = await res.json();
-      importSummaryBox.classList.remove("hidden");
-      importSummaryBox.textContent =
+      const msg =
         `Archivo ${summary.filename}: ${summary.imported_count} importadas, ` +
         `${summary.skipped_duplicate_count} duplicadas omitidas, ${summary.error_count} errores.`;
+      importSummaryBox.classList.remove("hidden");
+      importSummaryBox.textContent = msg;
+      showToast(msg, summary.error_count > 0 ? "warning" : "success");
       await loadDashboard();
     } catch (err) {
       setStatus(err.message, true);
+      showToast(err.message, "error");
     }
   });
 
@@ -605,25 +1019,41 @@
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      showToast("Reporte diario .xlsx descargado.", "success");
     } catch (err) {
       setStatus(err.message, true);
+      showToast(err.message, "error");
     }
-  });
-
-  presetClinicalBtn.addEventListener("click", () => {
-    document.getElementById("sim-text").value =
-      "mi mamá amaneció con fiebre, ¿podemos cambiarla al jueves en la tarde?";
   });
 
   simulateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const phone = document.getElementById("sim-phone").value.trim();
+    if (simInFlight) return;
+
+    const phone = simPhoneInput.value.trim();
     const mode = simulateForm.querySelector('input[name="sim_mode"]:checked').value;
-    const text = document.getElementById("sim-text").value.trim();
+    const text = simTextInput.value.trim();
+
+    if (!phone) {
+      showToast("Selecciona un paciente o ingresa un teléfono válido.", "error");
+      simPhoneInput.focus();
+      return;
+    }
+    if (mode === "text" && !text) {
+      showToast("Escribe un mensaje o elige un ejemplo rápido.", "error");
+      simTextInput.focus();
+      return;
+    }
+
     const payload =
       mode === "text"
         ? { from_phone: phone, text }
         : { from_phone: phone, button_payload: mode, text: mode };
+
+    simInFlight = true;
+    simSubmitBtn.disabled = true;
+    const originalBtnText = simSubmitBtn.textContent;
+    simSubmitBtn.textContent = "Procesando simulación...";
 
     try {
       const res = await apiFetch("/v1/demo/simulate-inbound", {
@@ -632,11 +1062,17 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      simOutput.classList.remove("hidden");
+      simJsonDetails.classList.remove("hidden");
       simOutput.textContent = JSON.stringify(data, null, 2);
+      renderSimulationOutcomeBanner(data);
       await loadDashboard();
     } catch (err) {
       setStatus(err.message, true);
+      showToast(err.message, "error");
+    } finally {
+      simInFlight = false;
+      simSubmitBtn.disabled = false;
+      simSubmitBtn.textContent = originalBtnText;
     }
   });
 

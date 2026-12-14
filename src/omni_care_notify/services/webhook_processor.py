@@ -226,6 +226,8 @@ class WebhookProcessor:
             escalation = HumanEscalation(
                 tenant_id=tenant.id,
                 appointment_id=appointment.id if appointment else None,
+                contact_id=contact.id if contact else None,
+                inbound_phone=phone_e164 or None,
                 raw_patient_message=raw_display,
                 parsed_intent=parsed.intent,
                 suggested_action=parsed.suggested_action,
