@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}omni-care-notify{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --surface: #f8fafc;
+      --target-size: 40px;
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --target-size: 48px;
+      }
+    }
+
+    html {
+      scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    body {
+      background-color: var(--surface);
+      color: #0f172a;
+      overflow-wrap: break-word;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    h1, h2, h3 {
+      text-wrap: balance;
+    }
+
+    p, li {
+      text-wrap: pretty;
+    }
+
+    :where(a, code) {
+      overflow-wrap: anywhere;
+    }
+
+    :where(button, input, select, textarea) {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-block-size: var(--target-size);
+    }
+
+    :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+      outline: 3px solid #0d9488;
+      outline-offset: 2px;
+    }
+
+    input:user-invalid,
+    select:user-invalid,
+    textarea:user-invalid {
+      border-color: #dc2626;
+      background-color: #fef2f2;
+    }
+
+    /* Accessible single-row scrollable tablist with border shape indicator */
+    .tablist {
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scroll-snap-type: inline proximity;
+      border-block-end: 1px solid #cbd5e1;
+    }
+
+    .tablist [role="tab"] {
+      position: relative;
+      flex: none;
+      scroll-snap-align: start;
+      padding: 0.75rem 1.125rem;
+      font-weight: 600;
+      color: #475569;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .tablist [role="tab"][aria-selected="true"] {
+      color: var(--accent);
+    }
+
+    .tablist [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--accent);
+    }
+
+    /* Container-query responsive table */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 72vh);
+      container-type: inline-size;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      background: #ffffff;
+    }
+
+    .ops-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+
+    .ops-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #f1f5f9;
+    }
+
+    .ops-table th,
+    .ops-table td {
+      padding: 0.75rem 0.9rem;
+      border-block-end: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    .ops-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: #ffffff;
+      font-weight: 600;
+    }
+
+    @container (width < 680px) {
+      .ops-table,
+      .ops-table thead,
+      .ops-table tbody,
+      .ops-table tr,
+      .ops-table th,
+      .ops-table td {
+        display: block;
+      }
+
+      .ops-table thead {
+        display: none;
+      }
+
+      .ops-table tr {
+        margin: 0.75rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      .ops-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: #f1f5f9;
+        border-block-end: 1px solid #cbd5e1;
+      }
+
+      .ops-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border-block-end: 1px solid #f1f5f9;
+      }
+
+      .ops-table td::before {
+        content: attr(data-label) ": ";
+        font-weight: 600;
+        color: #475569;
+        flex: none;
+      }
+    }
+
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="min-h-screen antialiased">
+  {% block body %}{% endblock %}
+</body>
+</html>

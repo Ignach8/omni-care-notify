@@ -1,0 +1,107 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omni-care-notify"
+version = "0.1.0"
+description = "Multi-tenant automated clinical appointment notification, two-way WhatsApp Cloud API confirmation, and home-visit ETA dispatch platform."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [
+    { name = "Kine & Health SpA Engineering" },
+]
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+    "sqlalchemy>=2.0.35,<3.0.0",
+    "alembic>=1.13.3,<2.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "cryptography>=43.0.0,<47.0.0",
+    "httpx>=0.27.2,<1.0.0",
+    "openpyxl>=3.1.5,<4.0.0",
+    "apscheduler>=3.10.4,<4.0.0",
+    "jinja2>=3.1.4,<4.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
+    "tzdata>=2024.2",
+]
+
+[project.optional-dependencies]
+postgres = [
+    "psycopg[binary]>=3.2.3,<4.0.0",
+]
+dev = [
+    "pytest>=8.3.3,<9.0.0",
+    "pytest-asyncio>=0.24.0,<1.0.0",
+    "ruff>=0.7.0,<1.0.0",
+    "mypy>=1.12.0,<2.0.0",
+    "types-openpyxl>=3.1.5.20240928",
+]
+
+[project.scripts]
+omni-care-api = "omni_care_notify.main:run"
+omni-care-scheduler = "omni_care_notify.scheduler.worker:run_worker"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+omni_care_notify = ["web/templates/*.html"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "W",
+    "I",
+    "UP",
+    "B",
+    "SIM",
+    "S",
+    "ASYNC",
+    "RUF",
+]
+ignore = [
+    "B008",   # FastAPI Depends() in function defaults
+    "S101",   # Allow assert in tests (also overridden per-file)
+    "S104",   # Binding 0.0.0.0 in container entrypoint
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["omni_care_notify", "tests", "scripts"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106", "S107", "S108"]
+"scripts/**/*.py" = ["S105", "S106"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["omni_care_notify"]
+
+[[tool.mypy.overrides]]
+module = [
+    "apscheduler.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "ignore::DeprecationWarning:apscheduler.*",
+]

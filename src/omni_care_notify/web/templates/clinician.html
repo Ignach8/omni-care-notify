@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Despacho Clínico Móvil · omni-care-notify{% endblock %}
+
+{% block body %}
+<main class="mx-auto max-w-md min-h-screen px-4 py-6 safe-bottom flex flex-col justify-between gap-6">
+  {% if not authorized %}
+  <section class="rounded-2xl bg-white p-6 shadow-md border border-rose-200 space-y-3 my-auto">
+    <h1 class="text-xl font-bold text-rose-900">Enlace de despacho no autorizado</h1>
+    <p class="text-sm text-slate-600">
+      Este acceso clínico móvil requiere un enlace firmado válido asignado a una visita domiciliaria activa.
+      Solicita un enlace actualizado desde el Panel Operativo.
+    </p>
+  </section>
+  {% else %}
+  <div class="space-y-5">
+    <header class="rounded-2xl bg-teal-900 text-white p-5 shadow-sm space-y-1">
+      <p class="text-xs uppercase tracking-wider text-teal-200 font-semibold">{{ tenant_name }} · Visita Domiciliaria</p>
+      <h1 class="text-2xl font-bold leading-tight">Paciente: {{ appointment.contact.first_name }}</h1>
+      <p class="text-sm text-teal-100">{{ local_datetime }} ({{ tenant_timezone }})</p>
+    </header>
+
+    <section aria-label="Detalles de la visita" class="rounded-2xl bg-white p-5 shadow-sm border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Estado actual</span>
+        <span id="status-pill" class="rounded-full bg-teal-100 text-teal-950 px-3 py-1 text-xs font-bold">
+          {{ appointment.status }}
+        </span>
+      </div>
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Profesional</p>
+        <p class="text-base font-semibold text-slate-900">{{ appointment.professional_name }}</p>
+      </div>
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Dirección de destino</p>
+        <p class="text-base font-medium text-slate-800">{{ appointment.location_label }}</p>
+      </div>
+      <div id="eta-banner" class="{% if not appointment.eta_minutes %}hidden {% endif %}rounded-xl bg-sky-50 border border-sky-200 p-3 text-sm font-semibold text-sky-900">
+        {% if appointment.eta_minutes %}
+        Aviso enviado · ETA estimado: ~{{ appointment.eta_minutes }} minutos.
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Primary Clinician One-Tap CTA -->
+    <section aria-labelledby="dispatch-heading" class="rounded-2xl bg-white p-5 shadow-sm border border-slate-200 space-y-4">
+      <h2 id="dispatch-heading" class="text-base font-bold text-slate-900">Aviso automático al paciente</h2>
+
+      <button
+        type="button"
+        id="en-route-gps-btn"
+        class="w-full rounded-xl bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white font-bold text-base py-4 px-5 shadow-md transition"
+      >
+        Voy en camino (Calcular ETA y avisar)
+      </button>
+
+      <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <summary class="text-sm font-semibold text-slate-700 cursor-pointer py-1">
+          ¿Sin GPS? Ingresar ETA manual (minutos)
+        </summary>
+        <form id="manual-eta-form" class="mt-3 space-y-3" aria-label="ETA manual">
+          <div class="flex flex-col gap-1">
+            <label for="manual-eta-input" class="text-xs font-semibold text-slate-700">
+              Minutos aproximados de llegada (1–240)
+            </label>
+            <input
+              id="manual-eta-input"
+              name="override_eta_minutes"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{1,3}"
+              value="20"
+              required
+              class="rounded-lg border border-slate-300 bg-white px-3 py-2"
+            >
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-preset="10" class="eta-preset rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium">10 min</button>
+            <button type="button" data-preset="15" class="eta-preset rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium">15 min</button>
+            <button type="button" data-preset="20" class="eta-preset rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium">20 min</button>
+            <button type="button" data-preset="30" class="eta-preset rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium">30 min</button>
+          </div>
+          <button
+            type="submit"
+            class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3 px-4"
+          >
+            Enviar aviso con ETA manual
+          </button>
+        </form>
+      </details>
+
+      <div id="dispatch-feedback" role="status" aria-live="polite" class="text-sm font-medium text-slate-700"></div>
+    </section>
+
+    <!-- One-tap External Maps Navigation -->
+    <section aria-label="Navegación GPS" class="grid grid-cols-2 gap-3">
+      <a
+        href="{{ google_maps_url }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex items-center justify-center text-center rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 font-semibold py-3.5 px-3 shadow-sm"
+      >
+        Abrir en Google Maps
+      </a>
+      <a
+        href="{{ waze_url }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex items-center justify-center text-center rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-950 font-semibold py-3.5 px-3 shadow-sm"
+      >
+        Abrir en Waze
+      </a>
+    </section>
+  </div>
+
+  <footer class="text-center text-xs text-slate-500 pt-2">
+    Privacidad clínica activa: este panel nunca expone diagnósticos ni RUT del paciente.
+  </footer>
+
+  <script>
+  (() => {
+    const APPOINTMENT_ID = {{ appointment.id | tojson }};
+    const CLINICIAN_TOKEN = {{ clinician_token | tojson }};
+    const gpsBtn = document.getElementById("en-route-gps-btn");
+    const manualForm = document.getElementById("manual-eta-form");
+    const manualInput = document.getElementById("manual-eta-input");
+    const feedback = document.getElementById("dispatch-feedback");
+    const statusPill = document.getElementById("status-pill");
+    const etaBanner = document.getElementById("eta-banner");
+
+    function showFeedback(text, isError = false) {
+      feedback.textContent = text;
+      feedback.className = isError
+        ? "text-sm font-semibold text-red-700"
+        : "text-sm font-semibold text-emerald-800";
+    }
+
+    async function dispatchEnRoute(payload) {
+      gpsBtn.disabled = true;
+      showFeedback("Calculando ruta y enviando aviso por WhatsApp...");
+      try {
+        const res = await fetch(`/v1/appointments/${encodeURIComponent(APPOINTMENT_ID)}/en-route`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Clinician-Token": CLINICIAN_TOKEN,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `Error HTTP ${res.status}`);
+        }
+        statusPill.textContent = data.status;
+        etaBanner.classList.remove("hidden");
+        etaBanner.textContent = data.idempotent_replay
+          ? `Aviso ya había sido enviado anteriormente (ETA ~${data.eta_minutes} min). No se duplicó el mensaje.`
+          : `Aviso enviado (${data.eta_source}): "${data.preview_text}"`;
+        showFeedback(`Listo: paciente avisado con llegada en ~${data.eta_minutes} minutos.`);
+      } catch (err) {
+        showFeedback(err.message, true);
+        gpsBtn.disabled = false;
+      }
+    }
+
+    gpsBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        showFeedback("Este navegador no soporta GPS. Usa el botón de ETA manual.", true);
+        return;
+      }
+      showFeedback("Obteniendo ubicación GPS actual...");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          dispatchEnRoute({
+            current_lat: pos.coords.latitude,
+            current_lon: pos.coords.longitude,
+          });
+        },
+        () => {
+          showFeedback(
+            "No fue posible obtener tu GPS. Abre 'Ingresar ETA manual' para avisar al paciente.",
+            true
+          );
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+      );
+    });
+
+    document.querySelectorAll(".eta-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        manualInput.value = btn.dataset.preset;
+      });
+    });
+
+    manualForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const minutes = Number.parseInt(manualInput.value, 10);
+      if (Number.isNaN(minutes) || minutes < 1 || minutes > 240) {
+        showFeedback("Ingresa un número válido de minutos entre 1 y 240.", true);
+        manualInput.focus();
+        return;
+      }
+      dispatchEnRoute({ override_eta_minutes: minutes });
+    });
+  })();
+  </script>
+  {% endif %}
+</main>
+{% endblock %}

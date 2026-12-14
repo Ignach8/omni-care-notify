@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-omnicare}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omnicare_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-omni_care_notify}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-omnicare} -d ${POSTGRES_DB:-omni_care_notify}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-omnicare}:${POSTGRES_PASSWORD:-omnicare_dev_pass}@postgres:5432/${POSTGRES_DB:-omni_care_notify}
+      FERNET_ENCRYPTION_KEY: ${FERNET_ENCRYPTION_KEY:-}
+      CLINICIAN_TOKEN_SECRET: ${CLINICIAN_TOKEN_SECRET:-dev-clinician-token-secret-change-in-prod}
+      ADMIN_BOOTSTRAP_KEY: ${ADMIN_BOOTSTRAP_KEY:-dev-admin-bootstrap-key-change-in-prod}
+      CHANNEL_MODE: ${CHANNEL_MODE:-mock}
+      MOCK_LLM: ${MOCK_LLM:-true}
+      ENABLE_IN_APP_SCHEDULER: "false"
+      ALLOW_WEBHOOK_SIMULATION: ${ALLOW_WEBHOOK_SIMULATION:-true}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "omni_care_notify.scheduler.worker"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-omnicare}:${POSTGRES_PASSWORD:-omnicare_dev_pass}@postgres:5432/${POSTGRES_DB:-omni_care_notify}
+      FERNET_ENCRYPTION_KEY: ${FERNET_ENCRYPTION_KEY:-}
+      CLINICIAN_TOKEN_SECRET: ${CLINICIAN_TOKEN_SECRET:-dev-clinician-token-secret-change-in-prod}
+      ADMIN_BOOTSTRAP_KEY: ${ADMIN_BOOTSTRAP_KEY:-dev-admin-bootstrap-key-change-in-prod}
+      CHANNEL_MODE: ${CHANNEL_MODE:-mock}
+      MOCK_LLM: ${MOCK_LLM:-true}
+      REMINDER_SCAN_INTERVAL_MINUTES: ${REMINDER_SCAN_INTERVAL_MINUTES:-5}
+
+volumes:
+  postgres_data:
